@@ -1,0 +1,14 @@
+# Chroma database (rebuilt from the documents)
+data/chroma/
+
+# Environment variables
+.env
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Cache files
+__pycache__/
+*.pyc

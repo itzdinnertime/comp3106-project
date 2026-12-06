@@ -1,0 +1,21 @@
+paths:
+  pdfs: data/pdfs
+  processed: data/processed
+  questions: data/eval/questions.csv
+  chroma: data/chroma
+  results: results
+
+chunking:
+  fixed_size: 500
+  overlap: 100
+  semantic_min_size: 200
+  semantic_max_size: 1500
+
+retrieval:
+  k: 5
+  candidates: 20
+
+models:
+  embedding: sentence-transformers/all-MiniLM-L6-v2
+  reranker: cross-encoder/ms-marco-MiniLM-L-6-v2
+  llm: llama3.1:8b
