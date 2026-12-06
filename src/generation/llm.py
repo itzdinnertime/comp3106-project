@@ -1,3 +1,6 @@
+"""Ollama wrapper"""
+
+
 import ollama
 
 class OllamaLLM:
