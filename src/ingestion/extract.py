@@ -1,0 +1,23 @@
+"""Extract raw text from each PDF, one entry per page."""
+
+import sys
+from pathlib import Path
+
+import pymupdf
+
+
+def extract_pages(pdf_path):
+    """Return [{"page": 1-based page number, "text": raw page text}, ...]."""
+    with pymupdf.open(pdf_path) as doc:
+        return [{"page": i + 1, "text": page.get_text()} for i, page in enumerate(doc)]
+
+
+if __name__ == "__main__":
+    # Usage: python src/ingestion/extract.py [pdf_dir] [sample_page]
+    pdf_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "data/pdfs")
+    sample = int(sys.argv[2]) if len(sys.argv) > 2 else 2
+
+    for pdf in sorted(pdf_dir.glob("*.pdf")):
+        pages = extract_pages(pdf)
+        print(f"===== {pdf.stem}: {len(pages)} pages, showing page {sample} =====")
+        print(pages[sample - 1]["text"])
