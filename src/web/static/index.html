@@ -65,6 +65,13 @@ function esc(s) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// On load: use the server's default top-k and show which LLM is in use (and mock mode).
+fetch("/api/config").then((r) => r.json()).then((c) => {
+  $("k").value = c.k;
+  $("status").textContent =
+    `Answers come only from the course documents. LLM: ${c.llm}` + (c.mock ? " (MOCK MODE)" : "");
+}).catch(() => {});
+
 // Build the HTML card for one pipeline's result: its name, timings, the answer,
 // and a collapsible list of the retrieved chunks (source, page, score, id, text).
 function renderResult(r) {
@@ -114,6 +121,11 @@ $("form").addEventListener("submit", async (e) => {
     $("ask").disabled = false;
     $("ask").textContent = "Ask";
   }
+});
+
+// Ctrl+Enter (Cmd+Enter on Mac) in the question box submits the form.
+$("question").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("form").requestSubmit();
 });
 </script>
 </body>
