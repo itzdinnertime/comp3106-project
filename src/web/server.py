@@ -11,6 +11,26 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parent / "static"
 
 
+## Return k fake chunks shaped like real retrieval output, for testing the UI.
+def mock_retrieve(question, chunking, rerank, k):
+    return [
+        {
+            "chunk_id": f"mock-{chunking}-{i}",
+            "text": f"Placeholder {chunking} chunk #{i} for: {question}",
+            "source": "Biology2e_ch5-7.pdf",
+            "page_start": 100 + i,
+            "score": round(1 - i * 0.1, 3),
+            "pipeline": chunking,
+        }
+        for i in range(1, k + 1)
+    ]
+
+
+## Return a placeholder answer in place of calling the LLM.
+def mock_answer(question, chunks):
+    return "(mock) This is where the LLM answer would appear, citing [1][2]."
+
+
 ## Run one RAG configuration on a question and time each stage.
 ## chunking is "fixed" or "semantic"; rerank turns the reranker on or off;
 ## k is how many chunks to retrieve. Returns a dict with the answer, the
