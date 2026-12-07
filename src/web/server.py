@@ -8,7 +8,12 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import yaml
+
+# Project root, the folder holding index.html, and the settings from config/config.yaml.
+ROOT = Path(__file__).resolve().parents[2]
 STATIC = Path(__file__).resolve().parent / "static"
+CONFIG = yaml.safe_load((ROOT / "config" / "config.yaml").read_text(encoding="utf-8"))
 
 # Set by --mock: use fake retrieval and answers instead of the real pipeline.
 MOCK = False
