@@ -16,6 +16,8 @@
   fieldset { border: 1px solid #ccc; margin: 0.75rem 0; }
   label { margin-right: 1rem; }
   button { font: inherit; padding: 0.4rem 1.2rem; cursor: pointer; }
+  .error { color: #b00020; white-space: pre-wrap; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; margin-top: 1rem; }
 </style>
 </head>
 <body>
@@ -39,5 +41,9 @@
   <label>Top-k: <input type="number" id="k" min="1" max="20" value="5" style="width:4em"></label>
   <button type="submit" id="ask">Ask</button>
 </form>
+
+<!-- Error messages (in red), then one result card per pipeline, side by side. -->
+<p class="error" id="error"></p>
+<div class="results" id="results"></div>
 </body>
 </html>
