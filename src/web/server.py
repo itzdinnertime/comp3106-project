@@ -4,10 +4,41 @@ A small HTTP server. Serves the single-page UI in src/web/static/index.html.
 
 import argparse
 import json
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent / "static"
+
+
+## Run one RAG configuration on a question and time each stage.
+## chunking is "fixed" or "semantic"; rerank turns the reranker on or off;
+## k is how many chunks to retrieve. Returns a dict with the answer, the
+## retrieved chunks, and retrieval/generation times in milliseconds.
+def run_pipeline(question, chunking, rerank, k):
+    # Imported here so the server can start even if these modules are missing.
+    try:
+        from src.retrieval.retrieve import retrieve
+    except ImportError as e:
+        raise RuntimeError(
+            "Retrieval module not found (src/retrieval/retrieve.py with a "
+            "retrieve(question, chunking, rerank, k) function)."
+        ) from e
+    from src.generation.generate import answer
+
+    t0 = time.perf_counter()
+    chunks = retrieve(question, chunking=chunking, rerank=rerank, k=k)
+    t1 = time.perf_counter()
+    text = answer(question, chunks)
+    t2 = time.perf_counter()
+    return {
+        "chunking": chunking,
+        "rerank": rerank,
+        "answer": text,
+        "chunks": chunks,
+        "retrieval_ms": round((t1 - t0) * 1000),
+        "generation_ms": round((t2 - t1) * 1000),
+    }
 
 ## Handles every HTTP request the server receives.
 class Handler(BaseHTTPRequestHandler):
