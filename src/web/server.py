@@ -2,6 +2,7 @@
 A small HTTP server. Serves the single-page UI in src/web/static/index.html.
 """
 
+import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,10 +36,14 @@ class Handler(BaseHTTPRequestHandler):
         print(f"[web] {self.address_string()} {fmt % args}")
 
 
+## Parse command-line options (--host, --port) and run the server until Ctrl+C.
 def main():
-    """Run the server until Ctrl+C."""
-    server = ThreadingHTTPServer(("127.0.0.1", 8000), Handler)
-    print("Serving on http://127.0.0.1:8000")
+    p = argparse.ArgumentParser(description="RAG bot web frontend")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    args = p.parse_args()
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"Serving on http://{args.host}:{args.port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
