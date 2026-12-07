@@ -30,6 +30,10 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    ## Print one line per request, prefixed with [web].
+    def log_message(self, fmt, *args):
+        print(f"[web] {self.address_string()} {fmt % args}")
+
 
 def main():
     """Run the server until Ctrl+C."""
