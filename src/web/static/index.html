@@ -22,7 +22,7 @@
 <h1>Course Q&amp;A RAG Bot</h1>
 <p class="sub" id="status">Answers come only from the course documents.</p>
 
-<!-- Question box, which pipelines to compare, and the Ask button. -->
+<!-- Question box, which pipelines to compare, how many chunks to retrieve, and the Ask button. -->
 <form id="form">
   <textarea id="question" rows="3" placeholder="Ask a question about the course material..." required></textarea>
 
@@ -35,6 +35,8 @@
     <label><input type="checkbox" name="cfg" value="semantic|1" checked> Semantic + rerank</label>
   </fieldset>
 
+  <!-- Top-k: how many chunks each pipeline retrieves (1 to 20). -->
+  <label>Top-k: <input type="number" id="k" min="1" max="20" value="5" style="width:4em"></label>
   <button type="submit" id="ask">Ask</button>
 </form>
 </body>
