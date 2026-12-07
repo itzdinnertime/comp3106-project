@@ -10,6 +10,9 @@ from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent / "static"
 
+# Set by --mock: use fake retrieval and answers instead of the real pipeline.
+MOCK = False
+
 
 ## Return k fake chunks shaped like real retrieval output, for testing the UI.
 def mock_retrieve(question, chunking, rerank, k):
@@ -35,16 +38,21 @@ def mock_answer(question, chunks):
 ## chunking is "fixed" or "semantic"; rerank turns the reranker on or off;
 ## k is how many chunks to retrieve. Returns a dict with the answer, the
 ## retrieved chunks, and retrieval/generation times in milliseconds.
+## With --mock, uses mock_retrieve and mock_answer instead.
 def run_pipeline(question, chunking, rerank, k):
-    # Imported here so the server can start even if these modules are missing.
-    try:
-        from src.retrieval.retrieve import retrieve
-    except ImportError as e:
-        raise RuntimeError(
-            "Retrieval module not found (src/retrieval/retrieve.py with a "
-            "retrieve(question, chunking, rerank, k) function)."
-        ) from e
-    from src.generation.generate import answer
+    if MOCK:
+        retrieve, answer = mock_retrieve, mock_answer
+    else:
+        # Imported here so --mock works without these modules or Ollama.
+        try:
+            from src.retrieval.retrieve import retrieve
+        except ImportError as e:
+            raise RuntimeError(
+                "Retrieval module not found (src/retrieval/retrieve.py with a "
+                "retrieve(question, chunking, rerank, k) function). "
+                "Run with --mock to test the UI."
+            ) from e
+        from src.generation.generate import answer
 
     t0 = time.perf_counter()
     chunks = retrieve(question, chunking=chunking, rerank=rerank, k=k)
@@ -87,14 +95,17 @@ class Handler(BaseHTTPRequestHandler):
         print(f"[web] {self.address_string()} {fmt % args}")
 
 
-## Parse command-line options (--host, --port) and run the server until Ctrl+C.
+## Parse command-line options (--host, --port, --mock) and run the server until Ctrl+C.
 def main():
+    global MOCK
     p = argparse.ArgumentParser(description="RAG bot web frontend")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--mock", action="store_true", help="use fake retrieval and answers")
     args = p.parse_args()
+    MOCK = args.mock
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"Serving on http://{args.host}:{args.port}")
+    print(f"Serving on http://{args.host}:{args.port}{'  (mock mode)' if MOCK else ''}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
