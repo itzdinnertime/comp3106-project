@@ -88,10 +88,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    ## Serve the HTML page at "/" and the settings the page needs at /api/config
+    ## (default top-k, LLM name, whether mock mode is on). Anything else is a 404.
     def do_GET(self):
-        """Serve the HTML page at "/"; any other path is a 404."""
         if self.path in ("/", "/index.html"):
             self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/config":
+            self._send(200, {"k": CONFIG["retrieval"]["k"], "mock": MOCK,
+                             "llm": CONFIG["models"]["llm"]})
         else:
             self._send(404, {"error": "not found"})
 
