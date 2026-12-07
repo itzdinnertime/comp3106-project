@@ -13,6 +13,8 @@
   h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
   .sub { color: #666; margin-top: 0; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.5rem; }
+  fieldset { border: 1px solid #ccc; margin: 0.75rem 0; }
+  label { margin-right: 1rem; }
   button { font: inherit; padding: 0.4rem 1.2rem; cursor: pointer; }
 </style>
 </head>
@@ -20,9 +22,18 @@
 <h1>Course Q&amp;A RAG Bot</h1>
 <p class="sub" id="status">Answers come only from the course documents.</p>
 
-<!-- Question box and Ask button. -->
+<!-- Question box, which pipelines to compare, and the Ask button. -->
 <form id="form">
   <textarea id="question" rows="3" placeholder="Ask a question about the course material..." required></textarea>
+
+  <!-- Each value is "chunking|rerank" (rerank: 1 = on, 0 = off). -->
+  <fieldset>
+    <legend>Pipelines to run</legend>
+    <label><input type="checkbox" name="cfg" value="fixed|0" checked> Fixed chunking</label>
+    <label><input type="checkbox" name="cfg" value="fixed|1"> Fixed + rerank</label>
+    <label><input type="checkbox" name="cfg" value="semantic|0"> Semantic chunking</label>
+    <label><input type="checkbox" name="cfg" value="semantic|1" checked> Semantic + rerank</label>
+  </fieldset>
 
   <button type="submit" id="ask">Ask</button>
 </form>
