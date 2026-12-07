@@ -95,6 +95,30 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    ## Handle POST /api/ask: run the question through each requested pipeline.
+    ## Request body: {"question": str, "k": int, "configs": [{"chunking", "rerank"}, ...]}
+    ## Response: {"question": str, "results": [one run_pipeline() dict per config]}
+    def do_POST(self):
+        if self.path != "/api/ask":
+            return self._send(404, {"error": "not found"})
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            req = json.loads(self.rfile.read(length) or b"{}")
+            question = str(req.get("question", "")).strip()
+            if not question:
+                return self._send(400, {"error": "question is required"})
+            k = int(req.get("k") or CONFIG["retrieval"]["k"])
+            configs = req.get("configs") or [{"chunking": "fixed", "rerank": False}]
+            results = []
+            for c in configs:
+                chunking = c.get("chunking", "fixed")
+                if chunking not in ("fixed", "semantic"):
+                    return self._send(400, {"error": f"bad chunking: {chunking}"})
+                results.append(run_pipeline(question, chunking, bool(c.get("rerank")), k))
+            self._send(200, {"question": question, "results": results})
+        except Exception as e:  # surface errors in the UI instead of a dropped connection
+            self._send(500, {"error": f"{type(e).__name__}: {e}"})
+
     ## Print one line per request, prefixed with [web].
     def log_message(self, fmt, *args):
         print(f"[web] {self.address_string()} {fmt % args}")
