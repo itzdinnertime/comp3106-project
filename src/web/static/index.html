@@ -84,6 +84,37 @@ function renderResult(r) {
       <details><summary>Retrieved chunks (${r.chunks.length})</summary>${chunks}</details>
     </div>`;
 }
+
+// On submit: send the question, top-k, and checked pipelines to /api/ask, then show
+// one card per result. The Ask button is disabled while waiting; errors go in red above.
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const configs = [...document.querySelectorAll("input[name=cfg]:checked")].map((el) => {
+    const [chunking, rerank] = el.value.split("|");
+    return { chunking, rerank: rerank === "1" };
+  });
+  if (!configs.length) { $("error").textContent = "Pick at least one pipeline."; return; }
+
+  $("error").textContent = "";
+  $("results").innerHTML = "";
+  $("ask").disabled = true;
+  $("ask").textContent = "Thinking...";
+  try {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: $("question").value, k: Number($("k").value), configs }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    $("results").innerHTML = data.results.map(renderResult).join("");
+  } catch (err) {
+    $("error").textContent = err.message;
+  } finally {
+    $("ask").disabled = false;
+    $("ask").textContent = "Ask";
+  }
+});
 </script>
 </body>
 </html>
