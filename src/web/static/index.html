@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<!--
+  Course Q&A RAG Bot: single-page web UI.
+  Served by src/web/server.py at http://localhost:8000.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course Q&amp;A RAG Bot</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
+  .sub { color: #666; margin-top: 0; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.5rem; }
+  fieldset { border: 1px solid #ccc; margin: 0.75rem 0; }
+  label { margin-right: 1rem; }
+  button { font: inherit; padding: 0.4rem 1.2rem; cursor: pointer; }
+  .error { color: #b00020; white-space: pre-wrap; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; margin-top: 1rem; }
+  .card { border: 1px solid #ccc; border-radius: 6px; padding: 0.75rem 1rem; }
+  .card h2 { font-size: 1.05rem; margin: 0 0 0.25rem; }
+  .meta { color: #666; font-size: 0.85rem; }
+  .answer { background: #f5f7fa; padding: 0.6rem; border-radius: 4px; white-space: pre-wrap; }
+  details { margin-top: 0.5rem; }
+  .chunk { border-top: 1px solid #eee; padding: 0.4rem 0; font-size: 0.9rem; }
+  .chunk .head { font-weight: 600; font-size: 0.8rem; color: #444; }
+  .chunk .text { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Course Q&amp;A RAG Bot</h1>
+<p class="sub" id="status">Answers come only from the course documents.</p>
+
+<!-- Question box, which pipelines to compare, how many chunks to retrieve, and the Ask button. -->
+<form id="form">
+  <textarea id="question" rows="3" placeholder="Ask a question about the course material..." required></textarea>
+
+  <!-- Each value is "chunking|rerank" (rerank: 1 = on, 0 = off). -->
+  <fieldset>
+    <legend>Pipelines to run</legend>
+    <label><input type="checkbox" name="cfg" value="fixed|0" checked> Fixed chunking</label>
+    <label><input type="checkbox" name="cfg" value="fixed|1"> Fixed + rerank</label>
+    <label><input type="checkbox" name="cfg" value="semantic|0"> Semantic chunking</label>
+    <label><input type="checkbox" name="cfg" value="semantic|1" checked> Semantic + rerank</label>
+  </fieldset>
+
+  <!-- Top-k: how many chunks each pipeline retrieves (1 to 20). -->
+  <label>Top-k: <input type="number" id="k" min="1" max="20" value="5" style="width:4em"></label>
+  <button type="submit" id="ask">Ask</button>
+</form>
+
+<!-- Error messages (in red), then one result card per pipeline, side by side. -->
+<p class="error" id="error"></p>
+<div class="results" id="results"></div>
+
+<script>
+// Shorthand for document.getElementById.
+const $ = (id) => document.getElementById(id);
+
+// Escape text before putting it in HTML, since chunks come from PDFs
+// and could contain characters like < or & that would break the page.
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// On load: use the server's default top-k and show which LLM is in use (and mock mode).
+fetch("/api/config").then((r) => r.json()).then((c) => {
+  $("k").value = c.k;
+  $("status").textContent =
+    `Answers come only from the course documents. LLM: ${c.llm}` + (c.mock ? " (MOCK MODE)" : "");
+}).catch(() => {});
+
+// Build the HTML card for one pipeline's result: its name, timings, the answer,
+// and a collapsible list of the retrieved chunks (source, page, score, id, text).
+function renderResult(r) {
+  const name = `${r.chunking === "fixed" ? "Fixed" : "Semantic"} chunking${r.rerank ? " + rerank" : ""}`;
+  const chunks = r.chunks.map((c, i) => `
+    <div class="chunk">
+      <div class="head">[${i + 1}] ${esc(c.source)}, p.${esc(c.page_start)}
+        ${c.score != null ? ` · score ${Number(c.score).toFixed(3)}` : ""}
+        · <code>${esc(c.chunk_id)}</code></div>
+      <div class="text">${esc(c.text)}</div>
+    </div>`).join("");
+  return `
+    <div class="card">
+      <h2>${name}</h2>
+      <div class="meta">retrieval ${r.retrieval_ms} ms · generation ${r.generation_ms} ms</div>
+      <p class="answer">${esc(r.answer)}</p>
+      <details><summary>Retrieved chunks (${r.chunks.length})</summary>${chunks}</details>
+    </div>`;
+}
+
+// On submit: send the question, top-k, and checked pipelines to /api/ask, then show
+// one card per result. The Ask button is disabled while waiting; errors go in red above.
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const configs = [...document.querySelectorAll("input[name=cfg]:checked")].map((el) => {
+    const [chunking, rerank] = el.value.split("|");
+    return { chunking, rerank: rerank === "1" };
+  });
+  if (!configs.length) { $("error").textContent = "Pick at least one pipeline."; return; }
+
+  $("error").textContent = "";
+  $("results").innerHTML = "";
+  $("ask").disabled = true;
+  $("ask").textContent = "Thinking...";
+  try {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: $("question").value, k: Number($("k").value), configs }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    $("results").innerHTML = data.results.map(renderResult).join("");
+  } catch (err) {
+    $("error").textContent = err.message;
+  } finally {
+    $("ask").disabled = false;
+    $("ask").textContent = "Ask";
+  }
+});
+
+// Ctrl+Enter (Cmd+Enter on Mac) in the question box submits the form.
+$("question").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("form").requestSubmit();
+});
+</script>
+</body>
+</html>
