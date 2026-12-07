@@ -12,10 +12,19 @@
   body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; }
   h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
   .sub { color: #666; margin-top: 0; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.5rem; }
+  button { font: inherit; padding: 0.4rem 1.2rem; cursor: pointer; }
 </style>
 </head>
 <body>
 <h1>Course Q&amp;A RAG Bot</h1>
 <p class="sub" id="status">Answers come only from the course documents.</p>
+
+<!-- Question box and Ask button. -->
+<form id="form">
+  <textarea id="question" rows="3" placeholder="Ask a question about the course material..." required></textarea>
+
+  <button type="submit" id="ask">Ask</button>
+</form>
 </body>
 </html>
