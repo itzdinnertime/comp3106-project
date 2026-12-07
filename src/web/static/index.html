@@ -45,5 +45,17 @@
 <!-- Error messages (in red), then one result card per pipeline, side by side. -->
 <p class="error" id="error"></p>
 <div class="results" id="results"></div>
+
+<script>
+// Shorthand for document.getElementById.
+const $ = (id) => document.getElementById(id);
+
+// Escape text before putting it in HTML, since chunks come from PDFs
+// and could contain characters like < or & that would break the page.
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+</script>
 </body>
 </html>
