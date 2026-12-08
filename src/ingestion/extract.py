@@ -22,7 +22,7 @@ def page_text(page):
 
 
 if __name__ == "__main__":
-    # Usage: python src/ingestion/extract.py [pdf_dir] [sample_page]
+    # Usage (from the project root): python -m src.ingestion.extract [pdf_dir] [sample_page]
     pdf_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "data/pdfs")
     sample = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 
