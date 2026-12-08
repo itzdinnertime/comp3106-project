@@ -4,7 +4,6 @@ A small HTTP server. Serves the single-page UI in src/web/static/index.html.
 
 import argparse
 import json
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -20,13 +19,14 @@ MOCK = False
 
 
 ## Return k fake chunks shaped like real retrieval output, for testing the UI.
-def mock_retrieve(question, chunking, rerank, k):
+def mock_retrieve(question, chunking, k):
     return [
         {
             "chunk_id": f"mock-{chunking}-{i}",
             "text": f"Placeholder {chunking} chunk #{i} for: {question}",
-            "source": "Biology2e_ch5-7.pdf",
+            "source": "Biology2e_ch5-7",
             "page_start": 100 + i,
+            "page_end": 100 + i,
             "score": round(1 - i * 0.1, 3),
             "pipeline": chunking,
         }
@@ -34,44 +34,22 @@ def mock_retrieve(question, chunking, rerank, k):
     ]
 
 
-## Return a placeholder answer in place of calling the LLM.
-def mock_answer(question, chunks):
-    return "(mock) This is where the LLM answer would appear, citing [1][2]."
-
-
-## Run one RAG configuration on a question and time each stage.
-## chunking is "fixed" or "semantic"; rerank turns the reranker on or off;
-## k is how many chunks to retrieve. Returns a dict with the answer, the
-## retrieved chunks, and retrieval/generation times in milliseconds.
-## With --mock, uses mock_retrieve and mock_answer instead.
+## Run one RAG configuration on a question.
+## chunking is "fixed" or "semantic"; rerank turns the reranker on or off; k is how many
+## chunks the LLM sees. The real work happens in src/pipeline.py (shared with the evaluation
+## runner); with --mock this returns fake chunks and a placeholder answer instead.
 def run_pipeline(question, chunking, rerank, k):
     if MOCK:
-        retrieve, answer = mock_retrieve, mock_answer
-    else:
-        # Imported here so --mock works without these modules or Ollama.
-        try:
-            from src.retrieval.retrieve import retrieve
-        except ImportError as e:
-            raise RuntimeError(
-                "Retrieval module not found (src/retrieval/retrieve.py with a "
-                "retrieve(question, chunking, rerank, k) function). "
-                "Run with --mock to test the UI."
-            ) from e
-        from src.generation.generate import answer
-
-    t0 = time.perf_counter()
-    chunks = retrieve(question, chunking=chunking, rerank=rerank, k=k)
-    t1 = time.perf_counter()
-    text = answer(question, chunks)
-    t2 = time.perf_counter()
-    return {
-        "chunking": chunking,
-        "rerank": rerank,
-        "answer": text,
-        "chunks": chunks,
-        "retrieval_ms": round((t1 - t0) * 1000),
-        "generation_ms": round((t2 - t1) * 1000),
-    }
+        chunks = mock_retrieve(question, chunking, k)
+        return {
+            "chunking": chunking, "rerank": rerank,
+            "answer": "(mock) This is where the LLM answer would appear, citing [1][2].",
+            "refused": False, "chunks": chunks,
+            "retrieval_ms": 0, "generation_ms": 0,
+        }
+    # Imported here so --mock works without Ollama or the pipeline's dependencies.
+    from src.pipeline import run_pipeline as real_run_pipeline
+    return real_run_pipeline(question, chunking=chunking, rerank_on=rerank, k=k)
 
 ## Handles every HTTP request the server receives.
 class Handler(BaseHTTPRequestHandler):

@@ -4,6 +4,7 @@ import argparse
 import time
 
 from src.chunking.fixed import chunk_fixed
+from src.chunking.semantic import chunk_semantic
 from src.embedding.embed import embed
 from src.config import CONFIG
 from src.ingestion.ingest import ingest_all
@@ -16,8 +17,10 @@ def make_chunks(books, chunking, cfg):
     for source, pages in books.items():
         if chunking == "fixed":
             chunks += chunk_fixed(pages, source, cfg["fixed_size"], cfg["overlap"])
+        elif chunking == "semantic":
+            chunks += chunk_semantic(pages, source, cfg, CONFIG["models"]["embedding"])
         else:
-            raise NotImplementedError(f"{chunking} chunking is not written yet")
+            raise ValueError(f"unknown chunking: {chunking}")
     return chunks
 
 

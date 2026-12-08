@@ -12,3 +12,7 @@ env/
 # Cache files
 __pycache__/
 *.pyc
+
+# Evaluation output: keep only the final run in git
+results/*
+!results/final/

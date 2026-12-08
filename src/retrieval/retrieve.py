@@ -8,9 +8,7 @@ from src.vector_store.store import get_client, get_collection
 # Returns the k chunks most similar to the question, best first, as
 # [{"chunk_id", "text", "source", "page_start", "page_end", "pipeline", "score"}, ...].
 # score is cosine similarity (higher is better). chunking is "fixed" or "semantic".
-def retrieve(question, chunking="fixed", rerank=False, k=None):
-    if rerank:
-        raise NotImplementedError("Reranking is not added yet (Day 3)")
+def retrieve(question, chunking="fixed", k=None):
     k = k or CONFIG["retrieval"]["k"]
 
     col = get_collection(get_client(CONFIG["paths"]["chroma"]), chunking)

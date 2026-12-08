@@ -6,7 +6,7 @@ paths:
   results: results
 
 chunking:
-  unit: words                  # be explicit; every size below is in words
+  unit: words                  # every size below is in words
   fixed_size: 180              # ~240 tokens: fits MiniLM's 256-token limit
   overlap: 40                  # ~20% overlap
   semantic_min_size: 60        # merge tiny fragments (headings, one-liners)
@@ -22,8 +22,8 @@ retrieval:
 models:
   embedding: sentence-transformers/all-MiniLM-L6-v2
   reranker: cross-encoder/ms-marco-MiniLM-L-6-v2
-  llm: gemma4:e4b              # was llama3.1:8b; the model you chose
-  judge: gemma4:12b
+  llm: gemma4:e4b              # answers questions (Ollama, local)
+  judge: gemma4:12b            # scores answers during evaluation (Ollama, local)
 
 generation:
   temperature: 0

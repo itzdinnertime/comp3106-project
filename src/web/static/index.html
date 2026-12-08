@@ -26,6 +26,12 @@
   .chunk { border-top: 1px solid #eee; padding: 0.4rem 0; font-size: 0.9rem; }
   .chunk .head { font-weight: 600; font-size: 0.8rem; color: #444; }
   .chunk .text { white-space: pre-wrap; }
+  .examples { margin: 0.5rem 0; font-size: 0.9rem; color: #555; }
+  .examples button { font-size: 0.85rem; padding: 0.2rem 0.6rem; margin: 0.2rem 0.3rem 0 0; }
+  .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.5rem;
+           border-radius: 999px; margin-left: 0.4rem; vertical-align: middle; }
+  .badge.refused { background: #fff4e5; color: #8a4b00; border: 1px solid #f0c27b; }
+  .moved { color: #1a7f37; }
 </style>
 </head>
 <body>
@@ -35,6 +41,13 @@
 <!-- Question box, which pipelines to compare, how many chunks to retrieve, and the Ask button. -->
 <form id="form">
   <textarea id="question" rows="3" placeholder="Ask a question about the course material..." required></textarea>
+
+  <!-- Example questions for demos: one per book, plus one the documents don't cover. -->
+  <div class="examples">Try:
+    <button type="button" data-q="How many sodium and potassium ions does the sodium-potassium pump move, and in which directions?">Biology: sodium-potassium pump</button>
+    <button type="button" data-q="In Compton's experiment, what causes the peak that is not shifted in wavelength?">Physics: Compton effect</button>
+    <button type="button" data-q="What is time dilation in special relativity?">Not in the documents: time dilation</button>
+  </div>
 
   <!-- Each value is "chunking|rerank" (rerank: 1 = on, 0 = off). -->
   <fieldset>
@@ -72,20 +85,29 @@ fetch("/api/config").then((r) => r.json()).then((c) => {
     `Answers come only from the course documents. LLM: ${c.llm}` + (c.mock ? " (MOCK MODE)" : "");
 }).catch(() => {});
 
-// Build the HTML card for one pipeline's result: its name, timings, the answer,
-// and a collapsible list of the retrieved chunks (source, page, score, id, text).
+// Build the HTML card for one pipeline's result: its name, timings, the answer (flagged if the
+// bot refused), and a collapsible list of the retrieved chunks. With reranking on, each chunk also
+// shows its cross-encoder score and where it ranked before reranking.
 function renderResult(r) {
   const name = `${r.chunking === "fixed" ? "Fixed" : "Semantic"} chunking${r.rerank ? " + rerank" : ""}`;
-  const chunks = r.chunks.map((c, i) => `
+  const pages = (c) => c.page_end != null && c.page_end !== c.page_start
+    ? `pp.${esc(c.page_start)}-${esc(c.page_end)}` : `p.${esc(c.page_start)}`;
+  const chunks = r.chunks.map((c, i) => {
+    const moved = c.retrieval_rank != null && c.retrieval_rank !== i + 1
+      ? ` <span class="moved">(was #${c.retrieval_rank})</span>` : "";
+    return `
     <div class="chunk">
-      <div class="head">[${i + 1}] ${esc(c.source)}, p.${esc(c.page_start)}
-        ${c.score != null ? ` · score ${Number(c.score).toFixed(3)}` : ""}
+      <div class="head">[${i + 1}] ${esc(c.source)}, ${pages(c)}
+        ${c.score != null ? ` · similarity ${Number(c.score).toFixed(3)}` : ""}
+        ${c.rerank_score != null ? ` · rerank ${Number(c.rerank_score).toFixed(2)}${moved}` : ""}
         · <code>${esc(c.chunk_id)}</code></div>
       <div class="text">${esc(c.text)}</div>
-    </div>`).join("");
+    </div>`;
+  }).join("");
+  const badges = r.refused ? `<span class="badge refused">Not in the documents</span>` : "";
   return `
     <div class="card">
-      <h2>${name}</h2>
+      <h2>${name}${badges}</h2>
       <div class="meta">retrieval ${r.retrieval_ms} ms · generation ${r.generation_ms} ms</div>
       <p class="answer">${esc(r.answer)}</p>
       <details><summary>Retrieved chunks (${r.chunks.length})</summary>${chunks}</details>
@@ -122,6 +144,12 @@ $("form").addEventListener("submit", async (e) => {
     $("ask").textContent = "Ask";
   }
 });
+
+// Example buttons fill in the question box and ask it straight away.
+document.querySelectorAll(".examples button").forEach((b) => b.addEventListener("click", () => {
+  $("question").value = b.dataset.q;
+  $("form").requestSubmit();
+}));
 
 // Ctrl+Enter (Cmd+Enter on Mac) in the question box submits the form.
 $("question").addEventListener("keydown", (e) => {
