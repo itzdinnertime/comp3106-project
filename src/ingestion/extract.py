@@ -7,9 +7,18 @@ import pymupdf
 
 
 def extract_pages(pdf_path):
-    """Return [{"page": 1-based page number, "text": raw page text}, ...]."""
+    """Return [{"page": 1-based page number, "text": raw page text}, ...].
+
+    Each text block (usually one paragraph) is separated by a blank line.
+    """
     with pymupdf.open(pdf_path) as doc:
-        return [{"page": i + 1, "text": page.get_text()} for i, page in enumerate(doc)]
+        return [{"page": i + 1, "text": page_text(page)} for i, page in enumerate(doc)]
+
+
+# Joins a page's text blocks with blank lines, skipping image blocks.
+def page_text(page):
+    blocks = page.get_text("blocks")
+    return "\n\n".join(b[4].strip() for b in blocks if b[6] == 0)
 
 
 if __name__ == "__main__":
