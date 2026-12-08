@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-from extract import extract_pages
+from src.ingestion.extract import extract_pages
 
 # Lines that make up the footer on every page:
 #   "150", "Access for free at openstax.org",
@@ -59,7 +59,7 @@ def clean_pages(pages):
 
 
 # Run directly to print one cleaned sample page from each PDF.
-# Usage: python src/ingestion/clean.py [pdf_dir] [sample_page]
+# Usage (from the project root): python -m src.ingestion.clean [pdf_dir] [sample_page]
 if __name__ == "__main__":
     pdf_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "data/pdfs")
     sample = int(sys.argv[2]) if len(sys.argv) > 2 else 2
