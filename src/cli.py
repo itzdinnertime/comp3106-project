@@ -65,5 +65,6 @@ def main():
         p.error("give a question or --questions N")
 
 
+# Run directly to use the command line (see main above for usage).
 if __name__ == "__main__":
     main()

@@ -10,7 +10,7 @@ def get_client(chroma_dir):
     return chromadb.PersistentClient(path=str(ROOT / chroma_dir))
 
 
-# Name of the collection that holds one pipeline's chunks.
+# Returns the name of the collection that holds one pipeline's chunks.
 def collection_name(pipeline):
     return f"chunks_{pipeline}"
 
