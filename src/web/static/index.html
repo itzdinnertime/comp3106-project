@@ -32,6 +32,9 @@
            border-radius: 999px; margin-left: 0.4rem; vertical-align: middle; }
   .badge.refused { background: #fff4e5; color: #8a4b00; border: 1px solid #f0c27b; }
   .moved { color: #1a7f37; }
+  table { border-collapse: collapse; font-size: 0.9rem; }
+  th, td { border-bottom: 1px solid #ddd; padding: 0.3rem 0.8rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
 </style>
 </head>
 <body>
@@ -66,6 +69,10 @@
 <!-- Error messages (in red), then one result card per pipeline, side by side. -->
 <p class="error" id="error"></p>
 <div class="results" id="results"></div>
+
+<!-- Evaluation scores from the latest run of src/evaluation/score.py. -->
+<h2>Evaluation results</h2>
+<div id="scores">No scored runs yet.</div>
 
 <script>
 // Shorthand for document.getElementById.
@@ -143,6 +150,20 @@ $("form").addEventListener("submit", async (e) => {
     $("ask").disabled = false;
     $("ask").textContent = "Ask";
   }
+});
+
+// Show the latest evaluation scores as a table (numbers rounded to 2 decimals).
+fetch("/api/scores").then((r) => r.json()).then((s) => {
+  if (!s) return;
+  const cols = [["pipeline", "Pipeline"], ["recall@5", "Recall@5"], ["mrr", "MRR"],
+    ["correctness", "Correctness (1-5)"], ["faithfulness", "Faithfulness (1-5)"],
+    ["oos_refusal_rate", "Out-of-scope refused"], ["false_refusal_rate", "Wrongly refused"],
+    ["retrieval_ms", "Retrieval ms"]];
+  const cell = (v) => (v === "" || isNaN(v) ? esc(v || "-") : Number(v).toFixed(2));
+  $("scores").innerHTML = `<p class="meta">Run: ${esc(s.run)}</p><table>
+    <tr>${cols.map(([, label]) => `<th>${label}</th>`).join("")}</tr>
+    ${s.rows.map((r) => `<tr>${cols.map(([key]) => `<td>${cell(r[key])}</td>`).join("")}</tr>`).join("")}
+  </table>`;
 });
 
 // Example buttons fill in the question box and ask it straight away.

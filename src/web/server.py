@@ -3,6 +3,7 @@ A small HTTP server. Serves the single-page UI in src/web/static/index.html.
 """
 
 import argparse
+import csv
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,6 +33,15 @@ def mock_retrieve(question, chunking, k):
         }
         for i in range(1, k + 1)
     ]
+
+
+## Summary numbers from the newest scored run (results/<run>/scores/summary.csv), or None.
+def latest_scores():
+    files = sorted((ROOT / "results").glob("*/scores/summary.csv"), key=lambda p: p.stat().st_mtime)
+    if not files:
+        return None
+    with files[-1].open(encoding="utf-8") as f:
+        return {"run": files[-1].parent.parent.name, "rows": list(csv.DictReader(f))}
 
 
 ## Run one RAG configuration on a question.
@@ -66,14 +76,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    ## Serve the HTML page at "/" and the settings the page needs at /api/config
-    ## (default top-k, LLM name, whether mock mode is on). Anything else is a 404.
+    ## Serve the HTML page at "/", the settings the page needs at /api/config (default top-k,
+    ## LLM name, whether mock mode is on) and the latest evaluation scores at /api/scores.
+    ## Anything else is a 404.
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/config":
             self._send(200, {"k": CONFIG["retrieval"]["k"], "mock": MOCK,
                              "llm": CONFIG["models"]["llm"]})
+        elif self.path == "/api/scores":
+            self._send(200, latest_scores())
         else:
             self._send(404, {"error": "not found"})
 
