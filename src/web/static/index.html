@@ -72,6 +72,13 @@
 
 <!-- Evaluation scores from the latest run of src/evaluation/score.py. -->
 <h2>Evaluation results</h2>
+<p>
+  <button type="button" id="evaluate">Run evaluation</button>
+  <button type="button" id="score">Score</button>
+  <span class="meta" id="job"></span>
+</p>
+<p class="meta">Run evaluation answers all questions with all 4 pipelines and scores them (about 30 minutes).
+  Score re-scores the last run.</p>
 <div id="scores">No scored runs yet.</div>
 
 <script>
@@ -153,18 +160,41 @@ $("form").addEventListener("submit", async (e) => {
 });
 
 // Show the latest evaluation scores as a table (numbers rounded to 2 decimals).
-fetch("/api/scores").then((r) => r.json()).then((s) => {
-  if (!s) return;
-  const cols = [["pipeline", "Pipeline"], ["recall@5", "Recall@5"], ["mrr", "MRR"],
-    ["correctness", "Correctness (1-5)"], ["faithfulness", "Faithfulness (1-5)"],
-    ["oos_refusal_rate", "Out-of-scope refused"], ["false_refusal_rate", "Wrongly refused"],
-    ["retrieval_ms", "Retrieval ms"]];
-  const cell = (v) => (v === "" || isNaN(v) ? esc(v || "-") : Number(v).toFixed(2));
-  $("scores").innerHTML = `<p class="meta">Run: ${esc(s.run)}</p><table>
-    <tr>${cols.map(([, label]) => `<th>${label}</th>`).join("")}</tr>
-    ${s.rows.map((r) => `<tr>${cols.map(([key]) => `<td>${cell(r[key])}</td>`).join("")}</tr>`).join("")}
-  </table>`;
-});
+function loadScores() {
+  fetch("/api/scores").then((r) => r.json()).then((s) => {
+    if (!s) return;
+    const cols = [["pipeline", "Pipeline"], ["recall@5", "Recall@5"], ["mrr", "MRR"],
+      ["correctness", "Correctness (1-5)"], ["faithfulness", "Faithfulness (1-5)"],
+      ["oos_refusal_rate", "Out-of-scope refused"], ["false_refusal_rate", "Wrongly refused"],
+      ["retrieval_ms", "Retrieval ms"]];
+    const cell = (v) => (v === "" || isNaN(v) ? esc(v || "-") : Number(v).toFixed(2));
+    $("scores").innerHTML = `<p class="meta">Run: ${esc(s.run)}</p><table>
+      <tr>${cols.map(([, label]) => `<th>${label}</th>`).join("")}</tr>
+      ${s.rows.map((r) => `<tr>${cols.map(([key]) => `<td>${cell(r[key])}</td>`).join("")}</tr>`).join("")}
+    </table>`;
+  });
+}
+
+// Show the background job's progress every 2 seconds; refresh the table when it finishes.
+function watchJob() {
+  fetch("/api/job").then((r) => r.json()).then((j) => {
+    $("evaluate").disabled = $("score").disabled = j.running;
+    if (j.running) {
+      $("job").textContent = `${j.step}... ${j.last_line}`;
+      setTimeout(watchJob, 2000);
+    } else {
+      $("job").textContent = j.error ? `Error: ${j.error}` : (j.step ? "Done." : "");
+      loadScores();
+    }
+  });
+}
+
+// The two buttons start a job on the server, then watch its progress.
+for (const action of ["evaluate", "score"]) {
+  $(action).addEventListener("click", () =>
+    fetch("/api/job", { method: "POST", body: JSON.stringify({ action }) }).then(watchJob));
+}
+watchJob();
 
 // Example buttons fill in the question box and ask it straight away.
 document.querySelectorAll(".examples button").forEach((b) => b.addEventListener("click", () => {

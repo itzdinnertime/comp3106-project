@@ -13,16 +13,11 @@ class OllamaLLM:
         self.num_ctx, self.think = num_ctx, think
 
     def chat(self, system, user, json_mode=False):
-        kwargs = dict(
+        resp = ollama.chat(
             model=self.model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             options={"temperature": self.temperature, "seed": self.seed, "num_ctx": self.num_ctx},
             format="json" if json_mode else "",
+            think=self.think,
         )
-        try:
-            resp = ollama.chat(**kwargs, think=self.think)
-        except ollama.ResponseError as e:
-            if "think" not in str(e).lower():
-                raise
-            resp = ollama.chat(**kwargs)  # model has no thinking switch: use its default
         return resp["message"]["content"].strip()

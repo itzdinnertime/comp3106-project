@@ -35,12 +35,6 @@ def build_collection(client, pipeline, chunks, embeddings, distance="cosine"):
     return col
 
 
-# Returns a pipeline's existing collection, with a clear error if it hasn't been built yet.
+# Returns a pipeline's collection (build it first with src.vector_store.build).
 def get_collection(client, pipeline):
-    try:
-        return client.get_collection(collection_name(pipeline))
-    except Exception as e:
-        raise RuntimeError(
-            f"No '{collection_name(pipeline)}' collection yet. "
-            f"Build it with: python -m src.vector_store.build --chunking {pipeline}"
-        ) from e
+    return client.get_collection(collection_name(pipeline))

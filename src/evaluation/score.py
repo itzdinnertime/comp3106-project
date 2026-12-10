@@ -224,7 +224,7 @@ def main():
     judge = None if args.no_judge else Judge(out_dir / "judgements.jsonl")
     rows = score_all(run_dir, judge)
     if not rows:
-        raise SystemExit(f"No results in {run_dir}. Run src.evaluation.run_eval first.")
+        raise SystemExit(f"No evaluation results in {run_dir} yet. Run the evaluation first.")
     pipelines = [p for p in PIPELINES if any(r["pipeline"] == p for r in rows)]
 
     summary = [summarize([r for r in rows if r["pipeline"] == p]) for p in pipelines]

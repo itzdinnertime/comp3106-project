@@ -19,11 +19,8 @@ def load_questions():
 
 # Returns the current git commit, so each run records exactly which code produced it.
 def git_commit():
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
-                              capture_output=True, text=True, check=True).stdout.strip()
-    except Exception:
-        return None
+    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                          capture_output=True, text=True).stdout.strip() or None
 
 
 # Runs every question through one configuration and writes one JSON line per question.
@@ -76,12 +73,7 @@ def main():
     t0 = time.perf_counter()
     for name in args.configs:
         print(f"\n=== {name}: {len(questions)} questions ===")
-        try:
-            summary[name] = run_config(name, questions, out_dir, generate=not args.no_llm)
-        except Exception as e:  # e.g. the semantic collection isn't built yet: skip it, keep going
-            summary[name] = {"error": f"{type(e).__name__}: {e}"}
-            (out_dir / f"{name}.jsonl").unlink(missing_ok=True)  # don't leave a partial file behind
-            print(f"  skipped: {summary[name]['error']}")
+        summary[name] = run_config(name, questions, out_dir, generate=not args.no_llm)
 
     info = {
         "run": run_name,

@@ -5,6 +5,9 @@ A small HTTP server. Serves the single-page UI in src/web/static/index.html.
 import argparse
 import csv
 import json
+import subprocess
+import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -44,6 +47,31 @@ def latest_scores():
         return {"run": files[-1].parent.parent.name, "rows": list(csv.DictReader(f))}
 
 
+## Background job for the "Run evaluation" and "Score" buttons. Only one runs at a time.
+## The page polls /api/job to show the current step and the job's latest output line.
+JOB = {"running": False, "step": "", "last_line": "", "error": None}
+JOBS = {
+    "evaluate": [("Answering all questions", ["src.evaluation.run_eval", "--name", "final"]),
+                 ("Scoring", ["src.evaluation.score", "--run", "final"])],
+    "score": [("Scoring", ["src.evaluation.score", "--run", "final"])],
+}
+
+
+## Runs each step as `python -m <module> ...` and records its progress. Stops at the first failure.
+def run_job(steps):
+    for label, args in steps:
+        JOB["step"] = label
+        proc = subprocess.Popen([sys.executable, "-u", "-m", *args], cwd=ROOT, text=True, encoding="utf-8",
+                                errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        for line in proc.stdout:
+            if line.strip():
+                JOB["last_line"] = line.strip()
+        if proc.wait() != 0:
+            JOB["error"] = f"{label} failed: {JOB['last_line']}"
+            break
+    JOB["running"] = False
+
+
 ## Run one RAG configuration on a question.
 ## chunking is "fixed" or "semantic"; rerank turns the reranker on or off; k is how many
 ## chunks the LLM sees. The real work happens in src/pipeline.py (shared with the evaluation
@@ -77,7 +105,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     ## Serve the HTML page at "/", the settings the page needs at /api/config (default top-k,
-    ## LLM name, whether mock mode is on) and the latest evaluation scores at /api/scores.
+    ## LLM name, whether mock mode is on), the latest evaluation scores at /api/scores and the
+    ## background job's progress at /api/job.
     ## Anything else is a 404.
     def do_GET(self):
         if self.path in ("/", "/index.html"):
@@ -87,32 +116,39 @@ class Handler(BaseHTTPRequestHandler):
                              "llm": CONFIG["models"]["llm"]})
         elif self.path == "/api/scores":
             self._send(200, latest_scores())
+        elif self.path == "/api/job":
+            self._send(200, JOB)
         else:
             self._send(404, {"error": "not found"})
 
+    ## Handle POST /api/job ({"action": "evaluate" or "score"}): start a background job.
     ## Handle POST /api/ask: run the question through each requested pipeline.
     ## Request body: {"question": str, "k": int, "configs": [{"chunking", "rerank"}, ...]}
     ## Response: {"question": str, "results": [one run_pipeline() dict per config]}
     def do_POST(self):
+        req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if self.path == "/api/job":
+            if JOB["running"]:
+                return self._send(409, {"error": "a job is already running"})
+            if req.get("action") not in JOBS:
+                return self._send(400, {"error": "action must be 'evaluate' or 'score'"})
+            JOB.update(running=True, step="Starting", last_line="", error=None)
+            threading.Thread(target=run_job, args=(JOBS[req["action"]],), daemon=True).start()
+            return self._send(200, JOB)
         if self.path != "/api/ask":
             return self._send(404, {"error": "not found"})
-        try:
-            length = int(self.headers.get("Content-Length", 0))
-            req = json.loads(self.rfile.read(length) or b"{}")
-            question = str(req.get("question", "")).strip()
-            if not question:
-                return self._send(400, {"error": "question is required"})
-            k = int(req.get("k") or CONFIG["retrieval"]["k"])
-            configs = req.get("configs") or [{"chunking": "fixed", "rerank": False}]
-            results = []
-            for c in configs:
-                chunking = c.get("chunking", "fixed")
-                if chunking not in ("fixed", "semantic"):
-                    return self._send(400, {"error": f"bad chunking: {chunking}"})
-                results.append(run_pipeline(question, chunking, bool(c.get("rerank")), k))
-            self._send(200, {"question": question, "results": results})
-        except Exception as e:  # surface errors in the UI instead of a dropped connection
-            self._send(500, {"error": f"{type(e).__name__}: {e}"})
+        question = str(req.get("question", "")).strip()
+        if not question:
+            return self._send(400, {"error": "question is required"})
+        k = int(req.get("k") or CONFIG["retrieval"]["k"])
+        configs = req.get("configs") or [{"chunking": "fixed", "rerank": False}]
+        results = []
+        for c in configs:
+            chunking = c.get("chunking", "fixed")
+            if chunking not in ("fixed", "semantic"):
+                return self._send(400, {"error": f"bad chunking: {chunking}"})
+            results.append(run_pipeline(question, chunking, bool(c.get("rerank")), k))
+        self._send(200, {"question": question, "results": results})
 
     ## Print one line per request, prefixed with [web].
     def log_message(self, fmt, *args):
@@ -130,10 +166,7 @@ def main():
     MOCK = args.mock
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Serving on http://{args.host}:{args.port}{'  (mock mode)' if MOCK else ''}")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+    server.serve_forever()
 
 
 if __name__ == "__main__":

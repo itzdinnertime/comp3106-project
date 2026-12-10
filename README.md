@@ -26,16 +26,11 @@ If Windows blocks a program from running, use `python -m pip ...` instead of `pi
 python -m src.web.server
 ```
 
-Open http://localhost:8000. Ask a question (or click an example) and pick which pipelines to compare. Each answer shows its retrieved chunks, pages and timings, and the page also shows the latest evaluation scores.
+Open http://localhost:8000. Ask a question (or click an example) and pick which pipelines to compare. Each answer shows its retrieved chunks, pages and timings.
 
 ## Reproduce the results
 
-```
-python -m src.evaluation.run_eval --name final
-python -m src.evaluation.score --run final
-```
-
-The first runs all 45 questions through the 4 pipelines; the second scores them (metric definitions in `docs/metrics.md`). Scores are saved in `results/final/scores/` (`report.md` has every table) and appear on the web page.
+In the web app, click **Run evaluation**. It answers all 45 questions with the 4 pipelines and scores them (about 30 minutes; progress shows next to the button). **Score** re-scores the last run. The scores appear in the table on the page, and `results/final/scores/report.md` has every table for the write-up (metric definitions in `docs/metrics.md`).
 
 ## How it works
 

@@ -13,6 +13,5 @@ env/
 __pycache__/
 *.pyc
 
-# Evaluation output: keep only the final run in git
-results/*
-!results/final/
+# Evaluation output: regenerate with the Run evaluation button
+results/
